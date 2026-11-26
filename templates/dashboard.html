@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Restaurant Management System — Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-2: #1a2436;
+      --border: #273449;
+      --text: #e6edf7;
+      --muted: #93a4bc;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+      --success: #10b981;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 1.5rem; }
+    header p { color: var(--muted); font-size: 0.9rem; }
+    .nav-links a {
+      color: var(--text);
+      text-decoration: none;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-left: 8px;
+    }
+    .nav-links a:hover { border-color: var(--accent); color: var(--accent); }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .stat-card .label { color: var(--muted); font-size: 0.82rem; }
+    .stat-card .value { font-size: 1.5rem; font-weight: 700; margin-top: 4px; color: var(--accent); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .card h2 { font-size: 1.1rem; margin-bottom: 12px; }
+    form { display: grid; gap: 10px; margin-bottom: 14px; }
+    input, select, button {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    button {
+      background: var(--accent);
+      color: #0b0f17;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+
+    .list { display: grid; gap: 8px; max-height: 260px; overflow-y: auto; }
+    .item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.88rem;
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .ok { background: rgba(16, 185, 129, 0.15); color: var(--success); }
+    .low { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
+    .msg {
+      margin-bottom: 16px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Restaurant Management System</h1>
+        <p>Unified workspace for Menu, Orders, Table Reservations, Inventory & Reports</p>
+      </div>
+      <div class="nav-links">
+        <a href="/api/">DRF API</a>
+        <a href="/admin/">Admin Panel</a>
+      </div>
+    </header>
+
+    <div id="toast" class="msg"></div>
+
+    <section class="stats">
+      <div class="stat-card">
+        <div class="label">Today's Sales</div>
+        <div class="value" id="stat-sales">₹0.00</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Orders Today</div>
+        <div class="value" id="stat-orders">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Low Stock Alerts</div>
+        <div class="value" id="stat-alerts">0</div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <!-- Place Order -->
+      <div class="card">
+        <h2>Place Order (Auto-Deducts Stock)</h2>
+        <form id="order-form">
+          <input type="text" id="order-customer" placeholder="Customer name (optional)" />
+          <select id="order-table">
+            <option value="">Takeaway / No Table</option>
+          </select>
+          <select id="order-menu-item" required></select>
+          <input type="number" id="order-qty" min="1" value="1" required />
+          <button type="submit">Place Order</button>
+        </form>
+        <div class="list" id="orders-list"></div>
+      </div>
+
+      <!-- Reserve Table -->
+      <div class="card">
+        <h2>Check & Reserve Table</h2>
+        <form id="reservation-form">
+          <select id="res-table" required></select>
+          <input type="text" id="res-name" placeholder="Customer name" required />
+          <input type="text" id="res-phone" placeholder="Phone number" required />
+          <input type="number" id="res-guests" min="1" value="2" required />
+          <input type="datetime-local" id="res-time" required />
+          <button type="submit">Reserve Table</button>
+        </form>
+        <div class="list" id="tables-list"></div>
+      </div>
+
+      <!-- Menu Items -->
+      <div class="card">
+        <h2>Menu Items</h2>
+        <form id="menu-form">
+          <input type="text" id="menu-name" placeholder="Dish name (e.g., Paneer Tikka)" required />
+          <select id="menu-category">
+            <option value="STARTER">Starter</option>
+            <option value="MAIN">Main Course</option>
+            <option value="DESSERT">Dessert</option>
+            <option value="BEVERAGE">Beverage</option>
+          </select>
+          <input type="number" step="0.01" id="menu-price" placeholder="Price" required />
+          <select id="menu-inv">
+            <option value="">No linked inventory item</option>
+          </select>
+          <input type="number" step="0.01" id="menu-units" value="1.00" placeholder="Stock units used per order" />
+          <button type="submit">Add Menu Item</button>
+        </form>
+        <div class="list" id="menu-list"></div>
+      </div>
+
+      <!-- Inventory -->
+      <div class="card">
+        <h2>Inventory Stock</h2>
+        <form id="inv-form">
+          <input type="text" id="inv-name" placeholder="Ingredient / Stock item" required />
+          <input type="number" step="0.01" id="inv-qty" placeholder="Quantity" required />
+          <input type="text" id="inv-unit" value="units" placeholder="Unit (e.g., kg, pcs)" required />
+          <input type="number" step="0.01" id="inv-threshold" value="5.00" placeholder="Low stock alert threshold" required />
+          <button type="submit">Add Stock Item</button>
+        </form>
+        <div class="list" id="inv-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function showMsg(text, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = text;
+      el.style.display = 'block';
+      el.style.borderColor = isError ? '#ef4444' : '#10b981';
+    }
+
+    function getCookie(name) {
+      const match = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+      return match ? match.pop() : '';
+    }
+
+    async function api(url, method = 'GET', body = null) {
+      const opts = { method, headers: { 'Content-Type': 'application/json' } };
+      const csrftoken = getCookie('csrftoken');
+      if (csrftoken && method !== 'GET') opts.headers['X-CSRFToken'] = csrftoken;
+      if (body) opts.body = JSON.stringify(body);
+      const res = await fetch(url, opts);
+      const data = await res.json();
+      if (!res.ok) throw new Error(JSON.stringify(data));
+      return data;
+    }
+
+    async function refreshAll() {
+      const [report, inv, menu, tables, orders] = await Promise.all([
+        api('/api/report/'),
+        api('/api/inventory/'),
+        api('/api/menu/'),
+        api('/api/tables/'),
+        api('/api/orders/'),
+      ]);
+
+      document.getElementById('stat-sales').textContent = `₹${report.daily_sales}`;
+      document.getElementById('stat-orders').textContent = report.total_orders_today;
+      document.getElementById('stat-alerts').textContent = report.low_stock_alerts.length;
+
+      // Inventory list & dropdown
+      const invList = document.getElementById('inv-list');
+      const menuInv = document.getElementById('menu-inv');
+      invList.innerHTML = '';
+      menuInv.innerHTML = '<option value="">No linked inventory item</option>';
+      inv.forEach(item => {
+        invList.innerHTML += `
+          <div class="item">
+            <span><strong>${item.name}</strong> — ${item.quantity} ${item.unit}</span>
+            <span class="badge ${item.is_low_stock ? 'low' : 'ok'}">${item.is_low_stock ? 'Low Stock' : 'In Stock'}</span>
+          </div>`;
+        menuInv.innerHTML += `<option value="${item.id}">${item.name} (${item.quantity} ${item.unit})</option>`;
+      });
+
+      // Menu list & order dropdown
+      const menuList = document.getElementById('menu-list');
+      const orderMenu = document.getElementById('order-menu-item');
+      menuList.innerHTML = '';
+      orderMenu.innerHTML = '';
+      menu.forEach(item => {
+        menuList.innerHTML += `
+          <div class="item">
+            <span><strong>${item.name}</strong> (${item.category})</span>
+            <span>₹${item.price}</span>
+          </div>`;
+        orderMenu.innerHTML += `<option value="${item.id}">${item.name} — ₹${item.price}</option>`;
+      });
+
+      // Tables list & dropdowns
+      const tablesList = document.getElementById('tables-list');
+      const resTable = document.getElementById('res-table');
+      const orderTable = document.getElementById('order-table');
+      tablesList.innerHTML = '';
+      resTable.innerHTML = '';
+      orderTable.innerHTML = '<option value="">Takeaway / No Table</option>';
+      tables.forEach(t => {
+        tablesList.innerHTML += `
+          <div class="item">
+            <span><strong>Table ${t.table_number}</strong> (${t.seats} seats)</span>
+            <span class="badge ${t.is_available ? 'ok' : 'low'}">${t.is_available ? 'Available' : 'Reserved'}</span>
+          </div>`;
+        orderTable.innerHTML += `<option value="${t.id}">Table ${t.table_number} (${t.seats} seats)</option>`;
+        if (t.is_available) {
+          resTable.innerHTML += `<option value="${t.id}">Table ${t.table_number} (${t.seats} seats)</option>`;
+        }
+      });
+
+      // Orders list
+      const ordersList = document.getElementById('orders-list');
+      ordersList.innerHTML = '';
+      orders.slice(0, 10).forEach(o => {
+        const itemsText = (o.items || []).map(i => `${i.quantity}x ${i.menu_item_name}`).join(', ');
+        ordersList.innerHTML += `
+          <div class="item">
+            <span><strong>#${o.id}</strong> ${itemsText || 'Order'} <small style="color:var(--muted)">(${o.status})</small></span>
+            <span>₹${o.total_amount}</span>
+          </div>`;
+      });
+    }
+
+    document.getElementById('inv-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      try {
+        await api('/api/inventory/', 'POST', {
+          name: document.getElementById('inv-name').value,
+          quantity: document.getElementById('inv-qty').value,
+          unit: document.getElementById('inv-unit').value,
+          low_stock_threshold: document.getElementById('inv-threshold').value,
+        });
+        e.target.reset();
+        showMsg('Inventory item added.');
+        refreshAll();
+      } catch (err) { showMsg(err.message, true); }
+    });
+
+    document.getElementById('menu-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      try {
+        const invVal = document.getElementById('menu-inv').value;
+        await api('/api/menu/', 'POST', {
+          name: document.getElementById('menu-name').value,
+          category: document.getElementById('menu-category').value,
+          price: document.getElementById('menu-price').value,
+          inventory_item: invVal ? Number(invVal) : null,
+          units_used_per_order: document.getElementById('menu-units').value || '1.00',
+        });
+        e.target.reset();
+        showMsg('Menu item added.');
+        refreshAll();
+      } catch (err) { showMsg(err.message, true); }
+    });
+
+    document.getElementById('reservation-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      try {
+        await api('/api/reservations/', 'POST', {
+          table: Number(document.getElementById('res-table').value),
+          customer_name: document.getElementById('res-name').value,
+          customer_phone: document.getElementById('res-phone').value,
+          guests: Number(document.getElementById('res-guests').value),
+          reserved_for: document.getElementById('res-time').value,
+        });
+        e.target.reset();
+        showMsg('Table reserved.');
+        refreshAll();
+      } catch (err) { showMsg(err.message, true); }
+    });
+
+    document.getElementById('order-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      try {
+        const tableVal = document.getElementById('order-table').value;
+        await api('/api/orders/', 'POST', {
+          customer_name: document.getElementById('order-customer').value,
+          table: tableVal ? Number(tableVal) : null,
+          order_items: [{
+            menu_item: Number(document.getElementById('order-menu-item').value),
+            quantity: Number(document.getElementById('order-qty').value),
+          }],
+        });
+        e.target.reset();
+        showMsg('Order placed and inventory updated.');
+        refreshAll();
+      } catch (err) { showMsg(err.message, true); }
+    });
+
+    refreshAll();
+  </script>
+</body>
+</html>
